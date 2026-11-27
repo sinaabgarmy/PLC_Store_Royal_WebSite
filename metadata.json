@@ -1,0 +1,6 @@
+{
+  "name": "تابلو صنعت | فروشگاه PLC و مهندسی تابلو برق",
+  "description": "فروشگاه تخصصی قطعات اتوماسیون صنعتی، پیکربندی تابلو برق اختصاصی، صدور خودکار BOM، مشاور هوشمند مهندسی و سامانه ثبت داده‌های بازدید کارشناس برای طراحی در EPLAN",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
