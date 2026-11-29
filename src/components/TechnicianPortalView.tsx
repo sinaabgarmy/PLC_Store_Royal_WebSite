@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Plus, Trash2, Calculator, Loader2, AlertCircle } from 'lucide-react';
+import { FACTORY_INDUSTRY_META } from '../data/catalog.ts';
 import type {
+  FactoryIndustryType,
   GeneratedBomReport,
   SavedProjectRecord,
   TechnicianMotorEntry,
@@ -12,10 +14,21 @@ interface TechnicianPortalViewProps {
   onProjectSaved: (project: SavedProjectRecord) => void;
 }
 
+const INDUSTRY_OPTIONS: FactoryIndustryType[] = [
+  'food_pharma',
+  'chemical_petro',
+  'packaging_line',
+  'heavy_steel_cement',
+  'water_pump_hvac',
+  'general_custom',
+];
+
 const INITIAL_SURVEY: TechnicianSurveyInput = {
   technicianName: '',
-  visitDate: '1405/09/05',
+  visitDate: '1405/09/09',
   companyName: '',
+  factoryIndustry: 'packaging_line',
+  factoryProductDesc: '',
   factoryContactName: '',
   factoryPhone: '',
   cityAndAddress: '',
@@ -108,6 +121,8 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
         body: JSON.stringify({
           source: 'technician_survey',
           companyName: survey.companyName.trim(),
+          factoryIndustry: survey.factoryIndustry,
+          factoryProductDesc: survey.factoryProductDesc.trim(),
           contactName: survey.factoryContactName.trim() || 'نماینده کارخانه',
           contactPhone: survey.factoryPhone.trim() || '-',
           projectTitle: `بازدید فنی کارخانه ${survey.companyName.trim()}`,
@@ -130,19 +145,19 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="space-y-2 no-print">
-        <div className="text-xs font-medium text-[#0284C7]">سامانه میدانی اعزام تکنسین</div>
+        <div className="text-xs font-medium text-[#0284C7]">سامانه میدانی اعزام تکنسین ICS</div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
           ثبت داده‌های بازدید کارشناس و پردازش خودکار مهندسی
         </h1>
         <p className="text-sm text-slate-600 max-w-2xl">
-          اپراتور یا تکنسین اعزامی به کارخانه اطلاعات برق محل، موتورها و شرایط محیطی را در این فرم ثبت می‌کند؛ سامانه بلافاصله خطاهای برق کارگاه را بررسی و گزارش فنی + BOM دقیق برای طراحی EPLAN صادر می‌کند.
+          اپراتور یا تکنسین اعزامی به کارخانه اطلاعات برق محل، نوع صنعت، موتورها و شرایط محیطی را ثبت می‌کند؛ سامانه بلافاصله خطاهای کارگاه را بررسی و گزارش فنی + BOM دقیق (بدون قیمت) را برای طراحی EPLAN صادر می‌کند.
         </p>
       </div>
 
       <form onSubmit={handleAnalyze} className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-8 no-print">
-        {/* Section 1: Visit & Client */}
+        {/* Section 1: Visit, Industry & Client */}
         <div className="space-y-4">
-          <h2 className="text-base font-bold text-slate-900">۱. اطلاعات بازدید و کارفرما</h2>
+          <h2 className="text-base font-bold text-slate-900">۱. اطلاعات بازدید، نوع کارخانه و کارفرما</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">نام کارشناس / تکنسین *</label>
@@ -153,15 +168,6 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
                 placeholder="مثلاً: مهندس محمدی"
                 className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">تاریخ بازدید</label>
-              <input
-                type="text"
-                value={survey.visitDate}
-                onChange={(e) => setSurvey({ ...survey, visitDate: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg tabular-nums"
               />
             </div>
             <div>
@@ -176,12 +182,38 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">نام رابط فنی کارخانه</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">نوع صنعت کارخانه</label>
+              <select
+                value={survey.factoryIndustry}
+                onChange={(e) =>
+                  setSurvey({ ...survey, factoryIndustry: e.target.value as FactoryIndustryType })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                {INDUSTRY_OPTIONS.map((k) => (
+                  <option key={k} value={k}>
+                    {FACTORY_INDUSTRY_META[k].labelFa}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">محصول تولیدی کارخانه</label>
+              <input
+                type="text"
+                value={survey.factoryProductDesc}
+                onChange={(e) => setSurvey({ ...survey, factoryProductDesc: e.target.value })}
+                placeholder="مثلاً: رنگ و رزین / لبنیات / سنگ"
+                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">رابط فنی کارخانه</label>
               <input
                 type="text"
                 value={survey.factoryContactName}
                 onChange={(e) => setSurvey({ ...survey, factoryContactName: e.target.value })}
-                placeholder="آقای ..."
+                placeholder="آقای / خانم ..."
                 className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
               />
             </div>
@@ -192,16 +224,6 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
                 value={survey.factoryPhone}
                 onChange={(e) => setSurvey({ ...survey, factoryPhone: e.target.value })}
                 placeholder="0912..."
-                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">شهر و شهرک صنعتی</label>
-              <input
-                type="text"
-                value={survey.cityAndAddress}
-                onChange={(e) => setSurvey({ ...survey, cityAndAddress: e.target.value })}
-                placeholder="شهرک صنعتی..."
                 className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
               />
             </div>
@@ -277,6 +299,8 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
               >
                 <option value="indoor_clean">اتاق برق تمیز</option>
                 <option value="factory_dust">سوله دارای گردوغبار</option>
+                <option value="washdown_hygienic">محیط شستشوی مداوم (غذایی)</option>
+                <option value="hazardous_atex">دارای بخارات شیمیایی (ATEX)</option>
                 <option value="outdoor_humid">فضای باز یا مرطوب</option>
               </select>
             </div>
@@ -470,14 +494,14 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              گزارش مشاهدات میدانی تکنسین (نوع دستگاه، خرابی‌های قبلی، مسیر کابل‌ها و نیاز خاص کارفرما)
+              گزارش مشاهدات میدانی تکنسین
             </label>
             <textarea
               rows={3}
               value={survey.fieldNotes}
               onChange={(e) => setSurvey({ ...survey, fieldNotes: e.target.value })}
               placeholder="مشاهدات خود را وارد کنید تا در گزارش EPLAN لحاظ شود..."
-              className="w-full p-3 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0284C7]"
+              className="w-full p-3 text-sm border border-slate-300 rounded-lg"
             />
           </div>
 
@@ -488,7 +512,7 @@ export function TechnicianPortalView({ onProjectSaved }: TechnicianPortalViewPro
                 checked={includeAiReview}
                 onChange={(e) => setIncludeAiReview(e.target.checked)}
               />
-              <span>دریافت جمع‌بندی مهندسی هوشمند برای طراح EPLAN علاوه بر محاسبات دقیق</span>
+              <span>دریافت جمع‌بندی مهندسی هوشمند برای طراح EPLAN</span>
             </label>
 
             <button

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X, Plus, Minus, Trash2, FileSpreadsheet, Send, CheckCircle2 } from 'lucide-react';
 import { buildBomFromCatalogSkus } from '../lib/bomEngine.ts';
-import { exportBomToCsv, formatToman } from '../lib/formatters.ts';
+import { exportBomToCsv } from '../lib/formatters.ts';
 import type { CatalogPart, SavedProjectRecord } from '../types/automation.ts';
 
 export interface CartItem {
@@ -12,6 +12,7 @@ export interface CartItem {
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  catalog: CatalogPart[];
   items: CartItem[];
   onUpdateQty: (sku: string, delta: number) => void;
   onRemoveItem: (sku: string) => void;
@@ -22,6 +23,7 @@ interface CartDrawerProps {
 export function CartDrawer({
   isOpen,
   onClose,
+  catalog,
   items,
   onUpdateQty,
   onRemoveItem,
@@ -37,30 +39,27 @@ export function CartDrawer({
 
   if (!isOpen) return null;
 
-  const subtotal = items.reduce((s, i) => s + i.part.priceToman * i.quantity, 0);
-  const engineeringFee = Math.round(subtotal * 0.14);
-  const grandTotal = subtotal + engineeringFee;
-
   const buildReport = () =>
     buildBomFromCatalogSkus(
       items.map((i) => ({
         sku: i.part.sku,
         quantity: i.quantity,
-        reasonFa: 'انتخاب مستقیم از فروشگاه قطعات',
+        reasonFa: 'انتخاب مستقیم از فروشگاه قطعات ICS',
       })),
-      projectTitle || 'سفارش قطعات و ساخت تابلو'
+      projectTitle || 'درخواست استعلام قطعات و تابلو',
+      catalog
     );
 
   const handleExportCsv = () => {
     if (items.length === 0) return;
-    exportBomToCsv(projectTitle || 'لیست_قطعات_فروشگاه', companyName || 'مشتری', buildReport());
+    exportBomToCsv(projectTitle || 'لیست_استعلام_قطعات', companyName || 'کارفرما', buildReport());
   };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0) return;
     if (!companyName.trim() || !contactPhone.trim()) {
-      setErrorMsg('لطفاً نام شرکت/کارخانه و شماره تماس را وارد کنید.');
+      setErrorMsg('لطفاً نام شرکت/کارفرما و شماره تماس را وارد کنید.');
       return;
     }
 
@@ -72,17 +71,17 @@ export function CartDrawer({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          source: 'customer_configurator',
+          source: 'parts_inquiry',
           companyName: companyName.trim(),
-          contactName: 'سفارش مستقیم فروشگاه',
+          contactName: 'مشتری فروشگاه قطعات',
           contactPhone: contactPhone.trim(),
-          projectTitle: projectTitle.trim() || `لیست قطعات ${companyName.trim()}`,
+          projectTitle: projectTitle.trim() || `استعلام قطعات ${companyName.trim()}`,
           report,
         }),
       });
       const data = await resp.json();
       if (!resp.ok) {
-        throw new Error(data.error || 'خطا در ثبت سفارش');
+        throw new Error(data.error || 'خطا در ثبت استعلام');
       }
       setSavedCode(data.project.projectCode);
       onProjectSaved(data.project);
@@ -102,14 +101,14 @@ export function CartDrawer({
       >
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">لیست قطعات و پیش‌فاکتور BOM</h2>
-            <p className="text-xs text-slate-500">ارسال مستقیم قطعات انتخاب‌شده برای طراحی EPLAN</p>
+            <h2 className="text-lg font-bold text-slate-900">لیست استعلام قطعات و BOM</h2>
+            <p className="text-xs text-slate-500">ارسال لیست قطعات جهت استعلام موجودی، پیش‌فاکتور یا طراحی EPLAN</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg cursor-pointer"
-            aria-label="بستن سبد"
+            aria-label="بستن لیست"
           >
             <X className="w-5 h-5" />
           </button>
@@ -120,19 +119,19 @@ export function CartDrawer({
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                <span>پروژه با کد {savedCode} ثبت و به تیم EPLAN ارسال شد</span>
+                <span>درخواست استعلام شما با کد {savedCode} ثبت شد</span>
               </div>
               <p className="text-xs text-emerald-800">
-                می‌توانید از بخش «پروژه‌ها و EPLAN» وضعیت طراحی و لیست کامل BOM را پیگیری کنید.
+                کارشناسان فروش و مهندسی ICS پیش‌فاکتور و وضعیت تحویل اقلام را با شما هماهنگ می‌کنند.
               </p>
             </div>
           )}
 
           {items.length === 0 ? (
             <div className="text-center py-12 space-y-2 text-slate-500">
-              <p className="text-sm font-medium text-slate-700">هنوز قطعه‌ای به لیست اضافه نشده است</p>
+              <p className="text-sm font-medium text-slate-700">هنوز قطعه‌ای انتخاب نشده است</p>
               <p className="text-xs">
-                می‌توانید از فروشگاه قطعه اضافه کنید یا از «طراحی تابلو و BOM» لیست خودکار بسازید.
+                می‌توانید از فروشگاه قطعات اقلام مورد نیاز را انتخاب کنید یا در بخش طراحی تابلو، لیست خودکار بسازید.
               </p>
             </div>
           ) : (
@@ -144,8 +143,8 @@ export function CartDrawer({
                       <div className="text-sm font-semibold text-slate-900 leading-snug">
                         {part.nameFa}
                       </div>
-                      <div className="text-xs text-slate-500 tabular-nums">
-                        {formatToman(part.priceToman)} × {quantity} {part.unit}
+                      <div className="text-xs text-slate-500 font-mono" dir="ltr">
+                        {part.brand} · {part.sku}
                       </div>
                     </div>
 
@@ -180,28 +179,13 @@ export function CartDrawer({
                 ))}
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-sm">
-                <div className="flex justify-between text-slate-600">
-                  <span>جمع تجهیزات:</span>
-                  <span className="tabular-nums font-medium">{formatToman(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>طراحی EPLAN، مونتاژ و تست (۱۴٪):</span>
-                  <span className="tabular-nums font-medium">{formatToman(engineeringFee)}</span>
-                </div>
-                <div className="flex justify-between text-slate-900 font-bold pt-2 border-t border-slate-200">
-                  <span>جمع کل برآورد:</span>
-                  <span className="tabular-nums">{formatToman(grandTotal)}</span>
-                </div>
-              </div>
-
               <form onSubmit={handleSubmitOrder} className="space-y-3 pt-2 border-t border-slate-200">
-                <h3 className="text-sm font-bold text-slate-900">ارسال لیست برای طراحی EPLAN و پیش‌فاکتور رسمی</h3>
+                <h3 className="text-sm font-bold text-slate-900">ثبت درخواست استعلام و ارسال به ICS</h3>
                 <input
                   type="text"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="نام شرکت یا کارخانه *"
+                  placeholder="نام شرکت، کارخانه یا خریدار *"
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0284C7]"
                   required
                 />
@@ -209,7 +193,7 @@ export function CartDrawer({
                   type="tel"
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="شماره تماس مدیر یا کارشناس *"
+                  placeholder="شماره تماس *"
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0284C7]"
                   required
                 />
@@ -217,7 +201,7 @@ export function CartDrawer({
                   type="text"
                   value={projectTitle}
                   onChange={(e) => setProjectTitle(e.target.value)}
-                  placeholder="عنوان پروژه (مثلاً تابلوی خط بسته‌بندی)"
+                  placeholder="عنوان پروژه یا دستگاه (اختیاری)"
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0284C7]"
                 />
 
@@ -230,7 +214,7 @@ export function CartDrawer({
                     className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F172A] hover:bg-slate-800 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
                   >
                     <Send className="w-4 h-4" />
-                    <span>{submitting ? 'در حال ثبت...' : 'ارسال برای طراحی EPLAN'}</span>
+                    <span>{submitting ? 'در حال ثبت...' : 'ارسال لیست استعلام'}</span>
                   </button>
                   <button
                     type="button"
@@ -238,7 +222,7 @@ export function CartDrawer({
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer"
                   >
                     <FileSpreadsheet className="w-4 h-4" />
-                    <span>اکسل BOM</span>
+                    <span>خروجی اکسل</span>
                   </button>
                 </div>
               </form>

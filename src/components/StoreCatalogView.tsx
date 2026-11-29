@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Search, Plus, Check, X } from 'lucide-react';
-import { CATALOG_PARTS, CATEGORY_LABELS } from '../data/catalog.ts';
-import { formatToman } from '../lib/formatters.ts';
-import type { BrandName, CatalogPart, PartCategory } from '../types/automation.ts';
+import { CATEGORY_LABELS, FACTORY_INDUSTRY_META } from '../data/catalog.ts';
+import type { CatalogPart, FactoryIndustryType, PartCategory } from '../types/automation.ts';
 import { SafeImage } from './SafeImage.tsx';
 
 interface StoreCatalogViewProps {
+  catalog: CatalogPart[];
   onAddPart: (part: CatalogPart) => void;
   cartQuantities: Record<string, number>;
 }
@@ -22,46 +22,44 @@ const CATEGORIES: Array<PartCategory | 'all'> = [
   'sensor_tool',
 ];
 
-const BRANDS: Array<BrandName | 'all'> = [
+const INDUSTRY_FILTERS: Array<FactoryIndustryType | 'all'> = [
   'all',
-  'Siemens',
-  'Delta',
-  'Schneider',
-  'LS',
-  'MeanWell',
-  'Rittal',
-  'Weidmuller',
+  'food_pharma',
+  'chemical_petro',
+  'packaging_line',
+  'heavy_steel_cement',
+  'water_pump_hvac',
 ];
 
-export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogViewProps) {
+export function StoreCatalogView({ catalog, onAddPart, cartQuantities }: StoreCatalogViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<PartCategory | 'all'>('all');
-  const [selectedBrand, setSelectedBrand] = useState<BrandName | 'all'>('all');
+  const [selectedIndustry, setSelectedIndustry] = useState<FactoryIndustryType | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activePart, setActivePart] = useState<CatalogPart | null>(null);
 
   const filteredParts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return CATALOG_PARTS.filter((part) => {
+    return catalog.filter((part) => {
       if (selectedCategory !== 'all' && part.category !== selectedCategory) return false;
-      if (selectedBrand !== 'all' && part.brand !== selectedBrand) return false;
+      if (selectedIndustry !== 'all' && !part.industries.includes(selectedIndustry)) return false;
       if (q) {
         const hay = `${part.nameFa} ${part.sku} ${part.brand} ${part.summaryFa}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
     });
-  }, [selectedCategory, selectedBrand, searchQuery]);
+  }, [catalog, selectedCategory, selectedIndustry, searchQuery]);
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2">
-          <div className="text-xs font-medium text-[#0284C7]">کاتالوگ تجهیزات انبار</div>
+          <div className="text-xs font-medium text-[#0284C7]">کاتالوگ رسمی قطعات ICS</div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            فروشگاه قطعات اتوماسیون، PLC و تابلو برق
+            تجهیزات PLC، اتوماسیون صنعتی و تابلو برق
           </h1>
           <p className="text-sm text-slate-600 max-w-2xl">
-            قطعات مورد نیاز خود را انتخاب کنید تا به لیست قطعات (BOM) شما اضافه شوند، یا با کلیک روی هر محصول توضیحات کاربردی آن را ببینید.
+            برای ثبت استعلام و دریافت پیش‌فاکتور رسمی بدون خطا، قطعات مورد نظر خود را به لیست استعلام اضافه کنید.
           </p>
         </div>
 
@@ -71,13 +69,13 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="جستجو بر اساس نام، برند یا کد SKU..."
+            placeholder="جستجو بر اساس نام، برند یا کد فنی..."
             className="w-full pr-10 pl-4 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0284C7]"
           />
         </div>
       </div>
 
-      {/* Interactive Filter Bars */}
+      {/* Category & Industry Filters */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 rounded-xl">
           {CATEGORIES.map((cat) => (
@@ -97,38 +95,38 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500 font-medium">برند:</span>
-          {BRANDS.map((brand) => (
+          <span className="text-slate-500 font-medium">کاربرد در صنعت:</span>
+          {INDUSTRY_FILTERS.map((ind) => (
             <button
-              key={brand}
+              key={ind}
               type="button"
-              onClick={() => setSelectedBrand(brand)}
-              className={`px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                selectedBrand === brand
+              onClick={() => setSelectedIndustry(ind)}
+              className={`px-3 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                selectedIndustry === ind
                   ? 'bg-[#0F172A] text-white border-[#0F172A]'
                   : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
               }`}
             >
-              {brand === 'all' ? 'همه برندها' : brand}
+              {ind === 'all' ? 'همه صنایع' : FACTORY_INDUSTRY_META[ind].shortFa}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Product Grid */}
+      {/* Grid */}
       {filteredParts.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
-          <p className="text-base font-semibold text-slate-800">تجهیزی با این فیلتر پیدا نشد</p>
+          <p className="text-base font-semibold text-slate-800">تجهیزی با این فیلتر یافت نشد</p>
           <button
             type="button"
             onClick={() => {
               setSelectedCategory('all');
-              setSelectedBrand('all');
+              setSelectedIndustry('all');
               setSearchQuery('');
             }}
             className="px-4 py-2 text-xs font-medium text-[#0284C7] bg-sky-50 rounded-lg cursor-pointer"
           >
-            پاک کردن فیلترها
+            نمایش همه قطعات
           </button>
         </div>
       ) : (
@@ -182,12 +180,7 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
                 </div>
 
                 <div className="px-5 py-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900 tabular-nums">
-                      {formatToman(part.priceToman)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">{part.leadTimeFa}</div>
-                  </div>
+                  <div className="text-xs font-medium text-slate-600">{part.leadTimeFa}</div>
 
                   <button
                     type="button"
@@ -199,9 +192,7 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
                     }`}
                   >
                     {qtyInCart > 0 ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                    <span>
-                      {qtyInCart > 0 ? `در لیست (${qtyInCart})` : 'افزودن به لیست'}
-                    </span>
+                    <span>{qtyInCart > 0 ? `در لیست (${qtyInCart})` : 'افزودن به استعلام'}</span>
                   </button>
                 </div>
               </div>
@@ -210,7 +201,7 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
         </div>
       )}
 
-      {/* Product Detail Modal */}
+      {/* Detail Modal */}
       {activePart && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
@@ -262,12 +253,7 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-base font-bold text-slate-900 tabular-nums">
-                      {formatToman(activePart.priceToman)}
-                    </div>
-                    <div className="text-xs text-slate-500">{activePart.leadTimeFa}</div>
-                  </div>
+                  <div className="text-xs font-medium text-slate-600">{activePart.leadTimeFa}</div>
                   <button
                     type="button"
                     onClick={() => {
@@ -276,7 +262,7 @@ export function StoreCatalogView({ onAddPart, cartQuantities }: StoreCatalogView
                     }}
                     className="px-5 py-2.5 text-xs font-semibold text-white bg-[#0F172A] hover:bg-slate-800 rounded-lg cursor-pointer whitespace-nowrap"
                   >
-                    افزودن به BOM
+                    افزودن به لیست استعلام
                   </button>
                 </div>
               </div>

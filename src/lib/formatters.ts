@@ -1,9 +1,5 @@
 import type { GeneratedBomReport } from '../types/automation.ts';
 
-export function formatToman(amount: number): string {
-  return new Intl.NumberFormat('fa-IR').format(Math.round(amount)) + ' تومان';
-}
-
 export function formatNumberFa(num: number): string {
   return new Intl.NumberFormat('fa-IR').format(num);
 }
@@ -33,9 +29,7 @@ export function exportBomToCsv(
     'دسته‌بندی',
     'تعداد',
     'واحد',
-    'قیمت واحد (تومان)',
-    'جمع کل (تومان)',
-    'توضیح مهندسی / کاربرد',
+    'توضیح مهندسی / کاربرد در تابلو',
   ];
 
   const rows = report.items.map((item, idx) => [
@@ -46,35 +40,18 @@ export function exportBomToCsv(
     item.categoryFa,
     String(item.quantity),
     item.unit,
-    String(item.unitPriceToman),
-    String(item.totalPriceToman),
     item.engineeringReasonFa,
   ]);
 
   rows.push([
     '',
-    'ENG-EPLAN',
-    'هزینه طراحی شماتیک EPLAN، مونتاژ، سیم‌کشی و تست کارگاهی (۱۴٪)',
-    'مهندسی',
-    'خدمات فنی',
+    'EPLAN-SPEC',
+    `خلاصه مشخصات فنی: ${projectTitle} (${companyName || 'کارفرما'})`,
+    'ICS',
+    'مشخصات کل تابلو',
     '1',
     'پروژه',
-    String(report.assemblyAndEplanFeeToman),
-    String(report.assemblyAndEplanFeeToman),
-    'شامل نقشه‌های کامل EPLAN P8 و تست عملکرد پیش از ارسال',
-  ]);
-
-  rows.push([
-    '',
-    'TOTAL',
-    `جمع کل برآورد پروژه: ${projectTitle} (${companyName || 'مشتری'})`,
-    '',
-    '',
-    '',
-    '',
-    '',
-    String(report.grandTotalToman),
-    `جریان کل: ${report.calculations.estimatedCurrentA}A | کلید اصلی: ${report.calculations.recommendedMainBreakerA}A | ابعاد: ${report.calculations.recommendedEnclosureSizeCm}cm`,
+    `توان: ${report.calculations.totalPowerKw}kW | جریان: ${report.calculations.estimatedCurrentA}A | کلید اصلی: ${report.calculations.recommendedMainBreakerA}A | ابعاد: ${report.calculations.recommendedEnclosureSizeCm}cm (${report.calculations.ipRating})`,
   ]);
 
   const escapeCsv = (cell: string) => `"${cell.replace(/"/g, '""')}"`;
@@ -87,7 +64,7 @@ export function exportBomToCsv(
   const link = document.createElement('a');
   const safeName = (projectTitle || 'BOM').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_');
   link.href = url;
-  link.download = `BOM-${safeName}.csv`;
+  link.download = `ICS-BOM-${safeName}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

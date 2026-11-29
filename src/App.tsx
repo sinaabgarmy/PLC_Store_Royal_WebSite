@@ -1,47 +1,35 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AiConsultantView } from './components/AiConsultantView.tsx';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CartDrawer, type CartItem } from './components/CartDrawer.tsx';
 import { HomeView } from './components/HomeView.tsx';
 import { BrandMark, Navbar, type ActiveTab } from './components/Navbar.tsx';
-import { PanelConfiguratorView } from './components/PanelConfiguratorView.tsx';
-import { ProjectsView } from './components/ProjectsView.tsx';
+import { OwnerPortalView } from './components/OwnerPortalView.tsx';
+import { PanelHubView } from './components/PanelHubView.tsx';
 import { StoreCatalogView } from './components/StoreCatalogView.tsx';
 import { TechnicianPortalView } from './components/TechnicianPortalView.tsx';
-import type {
-  CatalogPart,
-  GeneratedBomReport,
-  ProjectWorkflowStage,
-  SavedProjectRecord,
-} from './types/automation.ts';
+import { INITIAL_CATALOG_PARTS } from './data/catalog.ts';
+import type { CatalogPart, FactoryIndustryType } from './types/automation.ts';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [catalog, setCatalog] = useState<CatalogPart[]>(INITIAL_CATALOG_PARTS);
+  const [selectedIndustry, setSelectedIndustry] = useState<FactoryIndustryType>('food_pharma');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
 
-  const [projects, setProjects] = useState<SavedProjectRecord[]>([]);
-  const [projectsLoading, setProjectsLoading] = useState(true);
-
-  const [consultantBom, setConsultantBom] = useState<GeneratedBomReport | null>(null);
-  const [consultantTitle, setConsultantTitle] = useState('');
-
-  useEffect(() => {
-    let mounted = true;
-    fetch('/api/projects')
+  const loadCatalog = useCallback(() => {
+    fetch('/api/catalog')
       .then((res) => res.json())
       .then((data) => {
-        if (mounted && Array.isArray(data.projects)) {
-          setProjects(data.projects);
+        if (Array.isArray(data.parts) && data.parts.length > 0) {
+          setCatalog(data.parts);
         }
       })
-      .catch((err) => console.error('Failed to load projects:', err))
-      .finally(() => {
-        if (mounted) setProjectsLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
+      .catch((err) => console.error('Failed to load catalog:', err));
   }, []);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
 
   const cartQuantities = useMemo(() => {
     const map: Record<string, number> = {};
@@ -80,32 +68,14 @@ export default function App() {
     setCartItems((prev) => prev.filter((i) => i.part.sku !== sku));
   };
 
-  const handleProjectSaved = (project: SavedProjectRecord) => {
-    setProjects((prev) => [project, ...prev]);
-  };
-
-  const handleStageChange = async (id: string, stage: ProjectWorkflowStage) => {
-    const resp = await fetch(`/api/projects/${encodeURIComponent(id)}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stage }),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      setProjects((prev) => prev.map((p) => (p.id === id ? data.project : p)));
-    }
-  };
-
-  const handleApplyAiBom = (report: GeneratedBomReport, title: string) => {
-    setConsultantBom(report);
-    setConsultantTitle(title);
-    setActiveTab('configurator');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleNavigate = (tab: ActiveTab) => {
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectIndustryAndGo = (industry: FactoryIndustryType) => {
+    setSelectedIndustry(industry);
+    handleNavigate('panel_hub');
   };
 
   return (
@@ -119,66 +89,60 @@ export default function App() {
 
       <main className="flex-1">
         {activeTab === 'home' && (
-          <HomeView onNavigate={handleNavigate} onAddPart={handleAddPart} />
+          <HomeView
+            catalog={catalog}
+            onNavigate={handleNavigate}
+            onSelectIndustryAndGo={handleSelectIndustryAndGo}
+            onAddPart={handleAddPart}
+          />
         )}
 
         {activeTab === 'store' && (
-          <StoreCatalogView onAddPart={handleAddPart} cartQuantities={cartQuantities} />
-        )}
-
-        {activeTab === 'configurator' && (
-          <PanelConfiguratorView
-            externalReport={consultantBom}
-            externalTitle={consultantTitle}
-            onClearExternalReport={() => {
-              setConsultantBom(null);
-              setConsultantTitle('');
-            }}
-            onProjectSaved={handleProjectSaved}
+          <StoreCatalogView
+            catalog={catalog}
+            onAddPart={handleAddPart}
+            cartQuantities={cartQuantities}
           />
         )}
 
-        {activeTab === 'consultant' && (
-          <AiConsultantView onApplyBomToConfigurator={handleApplyAiBom} />
+        {activeTab === 'panel_hub' && (
+          <PanelHubView
+            catalog={catalog}
+            initialIndustry={selectedIndustry}
+            onProjectSaved={() => {}}
+          />
         )}
 
         {activeTab === 'technician' && (
-          <TechnicianPortalView onProjectSaved={handleProjectSaved} />
+          <TechnicianPortalView onProjectSaved={() => {}} />
         )}
 
-        {activeTab === 'projects' && (
-          <ProjectsView
-            projects={projects}
-            loading={projectsLoading}
-            onStageChange={handleStageChange}
-          />
+        {activeTab === 'owner' && (
+          <OwnerPortalView catalog={catalog} onCatalogChanged={loadCatalog} />
         )}
       </main>
 
-      <footer className="bg-white border-t border-slate-200 mt-16 no-print">
+      <footer className="bg-[#060E1C] text-slate-300 border-t border-slate-800 mt-16 no-print">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
             <BrandMark />
-            <p className="text-xs text-slate-500 max-w-md">
-              فروشگاه تخصصی تجهیزات PLC و اتوماسیون صنعتی، طراحی مهندسی با EPLAN P8 و ساخت تابلو برق کارخانجات.
+            <p className="text-xs text-slate-400 max-w-md">
+              سیستم‌های کنترل هوشمند ICS — تامین تجهیزات اتوماسیون صنعتی، مهندسی EPLAN P8 و ساخت تابلو برق تخصصی کارخانجات.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-600">
-            <button type="button" onClick={() => handleNavigate('store')} className="hover:text-slate-900 cursor-pointer">
+          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-300">
+            <button type="button" onClick={() => handleNavigate('store')} className="hover:text-white cursor-pointer">
               فروشگاه قطعات
             </button>
-            <button type="button" onClick={() => handleNavigate('configurator')} className="hover:text-slate-900 cursor-pointer">
-              طراحی تابلو و BOM
+            <button type="button" onClick={() => handleNavigate('panel_hub')} className="hover:text-white cursor-pointer">
+              طراحی تابلو و مشاوره
             </button>
-            <button type="button" onClick={() => handleNavigate('consultant')} className="hover:text-slate-900 cursor-pointer">
-              مشاور هوشمند
+            <button type="button" onClick={() => handleNavigate('technician')} className="hover:text-white cursor-pointer">
+              ثبت بازدید کارشناس
             </button>
-            <button type="button" onClick={() => handleNavigate('technician')} className="hover:text-slate-900 cursor-pointer">
-              پنل کارشناس فنی
-            </button>
-            <button type="button" onClick={() => handleNavigate('projects')} className="hover:text-slate-900 cursor-pointer">
-              پروژه‌ها و EPLAN
+            <button type="button" onClick={() => handleNavigate('owner')} className="hover:text-white cursor-pointer">
+              پنل مدیریت
             </button>
           </div>
         </div>
@@ -187,11 +151,12 @@ export default function App() {
       <CartDrawer
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
+        catalog={catalog}
         items={cartItems}
         onUpdateQty={handleUpdateCartQty}
         onRemoveItem={handleRemoveCartItem}
         onClearCart={() => setCartItems([])}
-        onProjectSaved={handleProjectSaved}
+        onProjectSaved={() => {}}
       />
     </div>
   );

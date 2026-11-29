@@ -1,5 +1,5 @@
 import { FileSpreadsheet, Printer, Send, AlertTriangle, CheckCircle2, Plus, Minus, Trash2 } from 'lucide-react';
-import { exportBomToCsv, formatNumberFa, formatToman } from '../lib/formatters.ts';
+import { exportBomToCsv, formatNumberFa } from '../lib/formatters.ts';
 import type { GeneratedBomReport } from '../types/automation.ts';
 
 interface BomReportCardProps {
@@ -34,7 +34,7 @@ export function BomReportCard({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div className="space-y-1">
-          <div className="text-xs font-medium text-[#0284C7]">گزارش فنی و لیست خودکار قطعات (BOM)</div>
+          <div className="text-xs font-medium text-[#0284C7]">گزارش مهندسی و لیست خودکار تجهیزات (BOM)</div>
           <h2 className="text-xl font-bold text-slate-900">{projectTitle || 'تابلوی برق سفارشی'}</h2>
           {companyName && (
             <div className="text-xs text-slate-500">کارفرما: {companyName}</div>
@@ -57,7 +57,7 @@ export function BomReportCard({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-4 h-4 text-slate-600" />
-            <span>چاپ / PDF</span>
+            <span>چاپ گزارش</span>
           </button>
 
           {onSubmitToEplan && (
@@ -78,7 +78,7 @@ export function BomReportCard({
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3 text-sm text-emerald-900 no-print">
           <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
           <div>
-            پروژه با کد رهگیری <strong className="font-mono">{submittedCode}</strong> در سامانه ثبت و برای تیم طراحی EPLAN ارسال شد.
+            سفارش شما با کد رهگیری <strong className="font-mono">{submittedCode}</strong> ثبت شد و به میز کار مهندسی EPLAN مجموعه ICS ارسال گردید.
           </div>
         </div>
       )}
@@ -111,12 +111,24 @@ export function BomReportCard({
         </div>
       </div>
 
+      {/* Industry-Specific Requirements */}
+      {report.industryRequirementsFa && report.industryRequirementsFa.length > 0 && (
+        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+          <div className="text-xs font-bold text-slate-900">الزامات اختصاصی متناسب با نوع کارخانه:</div>
+          <ul className="space-y-1 text-xs text-slate-700 leading-relaxed">
+            {report.industryRequirementsFa.map((req, idx) => (
+              <li key={idx}>• {req}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Warnings if present */}
       {report.warningsFa.length > 0 && (
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
             <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>نکات ایمنی و هشدارهای مهندسی</span>
+            <span>نکات ایمنی و الزامات فنی کارگاه</span>
           </div>
           <ul className="space-y-1 text-xs text-amber-900 leading-relaxed">
             {report.warningsFa.map((w, idx) => (
@@ -126,29 +138,28 @@ export function BomReportCard({
         </div>
       )}
 
-      {/* Summary & AI Note */}
+      {/* Summary & Verified Notes */}
       <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
         <p>{report.engineeringSummaryFa}</p>
         <p className="text-xs text-slate-500">{calculations.thermalNoteFa}</p>
         {aiNotesFa && (
           <div className="p-4 bg-sky-50/70 border border-sky-200 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed">
-            <div className="font-bold text-[#0284C7] mb-1">تحلیل تکمیلی مهندس هوشمند:</div>
+            <div className="font-bold text-[#0284C7] mb-1">یادداشت تاییدشده مهندسی ICS:</div>
             <p>{aiNotesFa}</p>
           </div>
         )}
       </div>
 
-      {/* Itemized BOM Table */}
+      {/* Itemized BOM Table (Strictly No Prices) */}
       <div className="overflow-x-auto border border-slate-200 rounded-xl">
         <table className="w-full text-right border-collapse">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
               <th className="py-3 px-4">#</th>
-              <th className="py-3 px-4">شرح قطعه و کد فنی</th>
-              <th className="py-3 px-4">کاربرد در تابلو</th>
+              <th className="py-3 px-4">شرح تجهیز و کد فنی</th>
+              <th className="py-3 px-4">دسته‌بندی</th>
+              <th className="py-3 px-4">کاربرد و دلیل انتخاب در تابلو</th>
               <th className="py-3 px-4 text-center">تعداد</th>
-              <th className="py-3 px-4 text-left">قیمت واحد</th>
-              <th className="py-3 px-4 text-left">جمع</th>
               {onUpdateItemQty && <th className="py-3 px-3 no-print">ویرایش</th>}
             </tr>
           </thead>
@@ -162,15 +173,10 @@ export function BomReportCard({
                     {item.brand} · {item.sku}
                   </div>
                 </td>
+                <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">{item.categoryFa}</td>
                 <td className="py-3 px-4 text-xs text-slate-600 max-w-xs">{item.engineeringReasonFa}</td>
-                <td className="py-3 px-4 text-center tabular-nums font-semibold">
+                <td className="py-3 px-4 text-center tabular-nums font-semibold whitespace-nowrap">
                   {formatNumberFa(item.quantity)} {item.unit}
-                </td>
-                <td className="py-3 px-4 text-left tabular-nums text-slate-700 whitespace-nowrap">
-                  {formatToman(item.unitPriceToman)}
-                </td>
-                <td className="py-3 px-4 text-left tabular-nums font-semibold text-slate-900 whitespace-nowrap">
-                  {formatToman(item.totalPriceToman)}
                 </td>
                 {onUpdateItemQty && (
                   <td className="py-3 px-3 no-print">
@@ -210,31 +216,14 @@ export function BomReportCard({
         </table>
       </div>
 
-      {/* Totals & EPLAN Checklist */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
-        <div className="lg:col-span-7 space-y-2">
-          <div className="text-xs font-bold text-slate-800">چک‌لیست ارسال به طراح EPLAN:</div>
-          <ul className="space-y-1.5 text-xs text-slate-600">
-            {report.eplanBriefListFa.map((line, i) => (
-              <li key={i}>• {line}</li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-sm">
-          <div className="flex justify-between text-slate-600">
-            <span>جمع تجهیزات BOM:</span>
-            <span className="tabular-nums font-medium">{formatToman(report.subtotalToman)}</span>
-          </div>
-          <div className="flex justify-between text-slate-600">
-            <span>طراحی EPLAN، مونتاژ و تست (۱۴٪):</span>
-            <span className="tabular-nums font-medium">{formatToman(report.assemblyAndEplanFeeToman)}</span>
-          </div>
-          <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
-            <span>جمع کل برآورد پروژه:</span>
-            <span className="tabular-nums text-[#0284C7]">{formatToman(report.grandTotalToman)}</span>
-          </div>
-        </div>
+      {/* EPLAN Checklist */}
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+        <div className="text-xs font-bold text-slate-800">دستورالعمل طراحی شماتیک در EPLAN P8:</div>
+        <ul className="space-y-1.5 text-xs text-slate-600">
+          {report.eplanBriefListFa.map((line, i) => (
+            <li key={i}>• {line}</li>
+          ))}
+        </ul>
       </div>
     </div>
   );

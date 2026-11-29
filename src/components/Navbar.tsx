@@ -1,8 +1,8 @@
-import { ShoppingBag, Menu, X } from 'lucide-react';
+import { ClipboardList, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { formatNumberFa } from '../lib/formatters.ts';
 
-export type ActiveTab = 'home' | 'store' | 'configurator' | 'consultant' | 'technician' | 'projects';
+export type ActiveTab = 'home' | 'store' | 'panel_hub' | 'technician' | 'owner';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -14,31 +14,23 @@ interface NavbarProps {
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string }> = [
   { id: 'home', label: 'خانه' },
   { id: 'store', label: 'فروشگاه قطعات' },
-  { id: 'configurator', label: 'طراحی تابلو و BOM' },
-  { id: 'consultant', label: 'مشاور هوشمند' },
-  { id: 'technician', label: 'پنل کارشناس فنی' },
-  { id: 'projects', label: 'پروژه‌ها و EPLAN' },
+  { id: 'panel_hub', label: 'طراحی تابلو و مشاوره' },
+  { id: 'technician', label: 'ثبت بازدید کارشناس' },
+  { id: 'owner', label: 'پنل مدیریت' },
 ];
 
 export function BrandMark() {
-  // جایگزینی لوگوی شرکت: در آینده می‌توانید فایل تصویر لوگوی خود را در این بخش قرار دهید
   return (
-    <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0">
-      <svg
-        width="28"
-        height="28"
-        viewBox="0 0 28 28"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <rect x="2" y="2" width="24" height="24" rx="5" fill="#0F172A" />
-        <rect x="7" y="7" width="6" height="14" rx="1.5" fill="#0284C7" />
-        <rect x="15" y="7" width="6" height="6" rx="1.5" fill="#FFFFFF" />
-        <rect x="15" y="15" width="6" height="6" rx="1.5" fill="#94A3B8" />
-      </svg>
-      <span className="text-lg font-bold tracking-tight text-slate-900">تابلو صنعت</span>
+    <span className="inline-flex items-center gap-3 whitespace-nowrap shrink-0">
+      <span className="w-10 h-10 rounded-lg overflow-hidden bg-[#040B16] border border-sky-500/30 flex items-center justify-center shrink-0">
+        <img
+          src="/assets/aistudio/image_cc3100e8.png"
+          alt="ICS Intelligent Control Systems"
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover scale-110"
+        />
+      </span>
+      <span className="text-lg font-extrabold tracking-tight text-white">ICS کنترل هوشمند</span>
     </span>
   );
 }
@@ -52,18 +44,18 @@ export function Navbar({ activeTab, onNavigate, cartCount, onOpenCart }: NavbarP
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 no-print">
+    <header className="sticky top-0 z-40 bg-[#060E1C]/95 backdrop-blur border-b border-slate-800 no-print">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line Brand Wordmark (replaceable company logo) */}
+        {/* Zone 1: Company Logo Wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0284C7] rounded-md cursor-pointer"
+          className="text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 rounded-md cursor-pointer"
         >
           <BrandMark />
         </button>
 
-        {/* Zone 2: Concise single-line navigation links */}
+        {/* Zone 2: Clean Single-Line Nav Links */}
         <nav className="hidden lg:flex items-center gap-6" aria-label="منوی اصلی">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
@@ -72,10 +64,10 @@ export function Navbar({ activeTab, onNavigate, cartCount, onOpenCart }: NavbarP
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+                className={`text-sm font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer ${
                   isActive
-                    ? 'text-[#0284C7] border-[#0284C7]'
-                    : 'text-slate-600 border-transparent hover:text-slate-900 hover:border-slate-300'
+                    ? 'text-sky-400 border-sky-400'
+                    : 'text-slate-300 border-transparent hover:text-white hover:border-slate-600'
                 }`}
               >
                 {item.label}
@@ -89,10 +81,10 @@ export function Navbar({ activeTab, onNavigate, cartCount, onOpenCart }: NavbarP
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#0F172A] rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#060E1C] bg-white hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <ShoppingBag className="w-4 h-4" />
-            <span>لیست قطعات</span>
+            <ClipboardList className="w-4 h-4 text-[#0284C7]" />
+            <span>لیست استعلام</span>
             {cartCount > 0 && (
               <span className="tabular-nums bg-[#0284C7] text-white text-xs px-1.5 py-0.5 rounded-md">
                 {formatNumberFa(cartCount)}
@@ -103,7 +95,7 @@ export function Navbar({ activeTab, onNavigate, cartCount, onOpenCart }: NavbarP
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="lg:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+            className="lg:hidden p-2 text-slate-300 hover:bg-slate-800 rounded-lg cursor-pointer"
             aria-label="باز کردن منو"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -112,7 +104,7 @@ export function Navbar({ activeTab, onNavigate, cartCount, onOpenCart }: NavbarP
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+        <div className="lg:hidden border-t border-slate-800 bg-[#060E1C] px-4 py-3 space-y-1">
           {NAV_ITEMS.map((item) => (
             <button
               key={item.id}
@@ -120,8 +112,8 @@ export function Navbar({ activeTab, onNavigate, cartCount, onOpenCart }: NavbarP
               onClick={() => handleNav(item.id)}
               className={`block w-full text-right px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer ${
                 activeTab === item.id
-                  ? 'bg-sky-50 text-[#0284C7]'
-                  : 'text-slate-700 hover:bg-slate-50'
+                  ? 'bg-sky-500/15 text-sky-400'
+                  : 'text-slate-200 hover:bg-slate-800'
               }`}
             >
               {item.label}
