@@ -1,36 +1,102 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "Vazirmatn", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+:root {
+  --ics-bg-page: #F6F7F9;
+  --ics-bg-surface: #FFFFFF;
+  --ics-bg-well: #EEF1F5;
+  --ics-ink-primary: #0F1D2B;
+  --ics-ink-secondary: #5A6875;
+  --ics-ink-tertiary: #8B97A3;
+  --ics-navy: #0B2239;
+  --ics-accent: #E8730C;
+  --ics-accent-hover: #CF6408;
+  --ics-success: #1E9E6A;
+  --ics-danger: #D93A3A;
+  --ics-warning: #C9820B;
+  --ics-border: #E3E8ED;
+  --ics-shadow-sm: 0 1px 2px rgba(15, 29, 43, 0.06);
+  --ics-shadow-lg: 0 8px 24px rgba(15, 29, 43, 0.08);
 }
 
-@layer base {
-  html {
-    font-family: var(--font-sans);
-    scroll-behavior: smooth;
-  }
-
-  body {
-    direction: rtl;
-    background-color: #F8FAFC;
-    color: #0F172A;
-  }
+html {
+  font-family: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--ics-bg-page);
+  color: var(--ics-ink-primary);
+  direction: rtl;
 }
 
-.tabular-nums {
+body {
+  margin: 0;
+  background-color: var(--ics-bg-page);
+  color: var(--ics-ink-primary);
+  line-height: 1.75;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.35;
+  font-weight: 800;
+  color: var(--ics-ink-primary);
+}
+
+.font-mono-ltr {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.tabular-nums-fa {
   font-variant-numeric: tabular-nums;
 }
 
-@media print {
-  .no-print {
-    display: none !important;
+.ics-card {
+  background-color: var(--ics-bg-surface);
+  border: 1px solid var(--ics-border);
+  border-radius: 16px;
+  box-shadow: var(--ics-shadow-sm);
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.ics-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ics-shadow-lg);
+}
+
+.ics-input {
+  background-color: var(--ics-bg-surface);
+  border: 1px solid var(--ics-border);
+  border-radius: 12px;
+  color: var(--ics-ink-primary);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.ics-input:focus {
+  outline: none;
+  border-color: var(--ics-navy);
+  box-shadow: 0 0 0 3px rgba(11, 34, 57, 0.08);
+}
+
+@keyframes icsShimmer {
+  0% {
+    background-position: -200% 0;
   }
-  .print-only {
-    display: block !important;
+  100% {
+    background-position: 200% 0;
   }
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
+}
+
+.ics-skeleton {
+  background: linear-gradient(90deg, #eef1f5 25%, #e3e8ed 50%, #eef1f5 75%);
+  background-size: 200% 100%;
+  animation: icsShimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ics-card,
+  .ics-card-interactive:hover,
+  .ics-skeleton {
+    transition: none;
+    transform: none;
+    animation: none;
   }
 }

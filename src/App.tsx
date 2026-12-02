@@ -1,163 +1,136 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CartDrawer, type CartItem } from './components/CartDrawer.tsx';
-import { HomeView } from './components/HomeView.tsx';
-import { BrandMark, Navbar, type ActiveTab } from './components/Navbar.tsx';
-import { OwnerPortalView } from './components/OwnerPortalView.tsx';
-import { PanelHubView } from './components/PanelHubView.tsx';
-import { StoreCatalogView } from './components/StoreCatalogView.tsx';
-import { TechnicianPortalView } from './components/TechnicianPortalView.tsx';
-import { INITIAL_CATALOG_PARTS } from './data/catalog.ts';
-import type { CatalogPart, FactoryIndustryType } from './types/automation.ts';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Layout } from './components/Layout.tsx';
+import { QuoteCompareProvider } from './context/QuoteCompareContext.tsx';
+import { BrandsPage } from './pages/BrandsPage.tsx';
+import { ComparePage } from './pages/ComparePage.tsx';
+import { ConsultPage } from './pages/ConsultPage.tsx';
+import { HomePage } from './pages/HomePage.tsx';
+import { IndustryDetailPage } from './pages/IndustryDetailPage.tsx';
+import { PanelRequestPage } from './pages/PanelRequestPage.tsx';
+import { PanelsIndexPage } from './pages/PanelsIndexPage.tsx';
+import { PriceListPage } from './pages/PriceListPage.tsx';
+import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
+import { ProjectsPage } from './pages/ProjectsPage.tsx';
+import { QuotePage } from './pages/QuotePage.tsx';
+import { ShopPage } from './pages/ShopPage.tsx';
+import { TrackPage } from './pages/TrackPage.tsx';
+import { AboutPage, BlogArticlePage, ContactPage, FaqPage } from './pages/TrustPages.tsx';
+import { AdminAuthProvider } from './pages/admin/AdminAuthContext.tsx';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage.tsx';
+import { AdminLayout } from './pages/admin/AdminLayout.tsx';
+import { AdminPricesPage } from './pages/admin/AdminPricesPage.tsx';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage.tsx';
+import {
+  AdminConsultationsPage,
+  AdminIndustriesPage,
+  AdminMediaPage,
+  AdminQuotesPage,
+} from './pages/admin/AdminQueuesPage.tsx';
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+function NotFoundPage() {
+  return (
+    <div className="max-w-[720px] mx-auto px-4 py-16 text-center">
+      <div className="ics-card p-8 space-y-4">
+        <h1 className="text-[26px] font-extrabold text-[#0B2239]">صفحه مورد نظر یافت نشد</h1>
+        <p className="text-[14px] text-[#5A6875]">
+          نشانی واردشده تغییر کرده یا موجود نیست. می‌توانید از صفحه اصلی یا فروشگاه قطعات ادامه دهید.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <Link
+            to="/"
+            className="min-h-[44px] px-5 rounded-[12px] bg-[#0B2239] text-white text-[14px] font-bold inline-flex items-center"
+          >
+            صفحه اصلی
+          </Link>
+          <Link
+            to="/shop"
+            className="min-h-[44px] px-5 rounded-[12px] border border-[#E3E8ED] bg-white text-[#0B2239] text-[14px] font-bold inline-flex items-center"
+          >
+            فروشگاه قطعات
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
-  const [catalog, setCatalog] = useState<CatalogPart[]>(INITIAL_CATALOG_PARTS);
-  const [selectedIndustry, setSelectedIndustry] = useState<FactoryIndustryType>('food_pharma');
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [cartOpen, setCartOpen] = useState(false);
-
-  const loadCatalog = useCallback(() => {
-    fetch('/api/catalog')
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data.parts) && data.parts.length > 0) {
-          setCatalog(data.parts);
-        }
-      })
-      .catch((err) => console.error('Failed to load catalog:', err));
-  }, []);
-
-  useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog]);
-
-  const cartQuantities = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const item of cartItems) {
-      map[item.part.sku] = item.quantity;
-    }
-    return map;
-  }, [cartItems]);
-
-  const totalCartCount = useMemo(
-    () => cartItems.reduce((sum, i) => sum + i.quantity, 0),
-    [cartItems]
-  );
-
-  const handleAddPart = (part: CatalogPart) => {
-    setCartItems((prev) => {
-      const existing = prev.find((i) => i.part.sku === part.sku);
-      if (existing) {
-        return prev.map((i) =>
-          i.part.sku === part.sku ? { ...i, quantity: i.quantity + 1 } : i
-        );
-      }
-      return [...prev, { part, quantity: 1 }];
-    });
-  };
-
-  const handleUpdateCartQty = (sku: string, delta: number) => {
-    setCartItems((prev) =>
-      prev
-        .map((i) => (i.part.sku === sku ? { ...i, quantity: i.quantity + delta } : i))
-        .filter((i) => i.quantity > 0)
-    );
-  };
-
-  const handleRemoveCartItem = (sku: string) => {
-    setCartItems((prev) => prev.filter((i) => i.part.sku !== sku));
-  };
-
-  const handleNavigate = (tab: ActiveTab) => {
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSelectIndustryAndGo = (industry: FactoryIndustryType) => {
-    setSelectedIndustry(industry);
-    handleNavigate('panel_hub');
-  };
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-      <Navbar
-        activeTab={activeTab}
-        onNavigate={handleNavigate}
-        cartCount={totalCartCount}
-        onOpenCart={() => setCartOpen(true)}
-      />
+    <BrowserRouter>
+      <ScrollToTop />
+      <QuoteCompareProvider>
+        <Routes>
+          {/* Protected Admin Routes (never linked from public nav) */}
+          <Route
+            path="/admin"
+            element={
+              <AdminAuthProvider>
+                <AdminLayout />
+              </AdminAuthProvider>
+            }
+          >
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="prices" element={<AdminPricesPage />} />
+            <Route path="quotes" element={<AdminQuotesPage />} />
+            <Route path="consultations" element={<AdminConsultationsPage />} />
+            <Route path="industries" element={<AdminIndustriesPage />} />
+            <Route path="media" element={<AdminMediaPage />} />
+          </Route>
 
-      <main className="flex-1">
-        {activeTab === 'home' && (
-          <HomeView
-            catalog={catalog}
-            onNavigate={handleNavigate}
-            onSelectIndustryAndGo={handleSelectIndustryAndGo}
-            onAddPart={handleAddPart}
+          {/* Public Routes wrapped in Main Layout */}
+          <Route
+            path="*"
+            element={
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/panels" element={<PanelsIndexPage />} />
+                  <Route path="/panels/request" element={<PanelRequestPage />} />
+                  <Route path="/panels/request/:code" element={<PanelRequestPage />} />
+                  <Route path="/panels/:industry" element={<IndustryDetailPage />} />
+
+                  <Route path="/shop" element={<ShopPage />} />
+                  <Route path="/shop/:category" element={<ShopPage />} />
+                  <Route path="/shop/:category/:sub" element={<ShopPage />} />
+                  <Route path="/product/:slug" element={<ProductDetailPage />} />
+
+                  <Route path="/brands" element={<BrandsPage />} />
+                  <Route path="/brands/:brand" element={<BrandsPage />} />
+
+                  <Route path="/price-list" element={<PriceListPage />} />
+                  <Route path="/price-list/:category" element={<PriceListPage />} />
+
+                  <Route path="/compare" element={<ComparePage />} />
+                  <Route path="/quote" element={<QuotePage />} />
+                  <Route path="/consult" element={<ConsultPage />} />
+                  <Route path="/track" element={<TrackPage />} />
+                  <Route path="/track/:code" element={<TrackPage />} />
+
+                  <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/projects/:slug" element={<ProjectsPage />} />
+
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/faq" element={<FaqPage />} />
+                  <Route path="/blog/:slug" element={<BlogArticlePage />} />
+
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Layout>
+            }
           />
-        )}
-
-        {activeTab === 'store' && (
-          <StoreCatalogView
-            catalog={catalog}
-            onAddPart={handleAddPart}
-            cartQuantities={cartQuantities}
-          />
-        )}
-
-        {activeTab === 'panel_hub' && (
-          <PanelHubView
-            catalog={catalog}
-            initialIndustry={selectedIndustry}
-            onProjectSaved={() => {}}
-          />
-        )}
-
-        {activeTab === 'technician' && (
-          <TechnicianPortalView onProjectSaved={() => {}} />
-        )}
-
-        {activeTab === 'owner' && (
-          <OwnerPortalView catalog={catalog} onCatalogChanged={loadCatalog} />
-        )}
-      </main>
-
-      <footer className="bg-[#060E1C] text-slate-300 border-t border-slate-800 mt-16 no-print">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <BrandMark />
-            <p className="text-xs text-slate-400 max-w-md">
-              سیستم‌های کنترل هوشمند ICS — تامین تجهیزات اتوماسیون صنعتی، مهندسی EPLAN P8 و ساخت تابلو برق تخصصی کارخانجات.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-300">
-            <button type="button" onClick={() => handleNavigate('store')} className="hover:text-white cursor-pointer">
-              فروشگاه قطعات
-            </button>
-            <button type="button" onClick={() => handleNavigate('panel_hub')} className="hover:text-white cursor-pointer">
-              طراحی تابلو و مشاوره
-            </button>
-            <button type="button" onClick={() => handleNavigate('technician')} className="hover:text-white cursor-pointer">
-              ثبت بازدید کارشناس
-            </button>
-            <button type="button" onClick={() => handleNavigate('owner')} className="hover:text-white cursor-pointer">
-              پنل مدیریت
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      <CartDrawer
-        isOpen={cartOpen}
-        onClose={() => setCartOpen(false)}
-        catalog={catalog}
-        items={cartItems}
-        onUpdateQty={handleUpdateCartQty}
-        onRemoveItem={handleRemoveCartItem}
-        onClearCart={() => setCartItems([])}
-        onProjectSaved={() => {}}
-      />
-    </div>
+        </Routes>
+      </QuoteCompareProvider>
+    </BrowserRouter>
   );
 }
