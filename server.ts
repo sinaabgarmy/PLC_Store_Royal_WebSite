@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import compression from 'compression';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,15 +36,31 @@ const PUBLIC_UPLOADS_DIR = path.resolve(__dirname, 'public', 'uploads');
 const DAY_MS = 86400000;
 const STALE_DAYS_THRESHOLD = 30;
 
-// Rate limiter for public AI consultation endpoint (max 5 requests/hour per IP & per phone)
-const consultIpRateMap = new Map<string, number[]>();
-const consultPhoneRateMap = new Map<string, number[]>();
+// ==================== RATE LIMITING ====================
+// Generic in-memory sliding-window rate limiter keyed by client IP.
+// NOTE: single-instance only. When scaling to multiple replicas behind a load
+// balancer, replace the Maps with a shared Redis store (e.g. rate-limit-redis).
+interface RateRule {
+  windowMs: number;
+  max: number;
+}
 
-function isRateLimited(map: Map<string, number[]>, key: string, maxPerHour = 5): boolean {
+const rateMaps = new Map<string, Map<string, number[]>>();
+
+function isRateLimited(
+  bucket: string,
+  key: string,
+  { windowMs, max }: RateRule,
+): boolean {
+  let map = rateMaps.get(bucket);
+  if (!map) {
+    map = new Map<string, number[]>();
+    rateMaps.set(bucket, map);
+  }
   const now = Date.now();
-  const oneHourAgo = now - 3600000;
-  const timestamps = (map.get(key) || []).filter((ts) => ts > oneHourAgo);
-  if (timestamps.length >= maxPerHour) {
+  const cutoff = now - windowMs;
+  const timestamps = (map.get(key) || []).filter((ts) => ts > cutoff);
+  if (timestamps.length >= max) {
     map.set(key, timestamps);
     return true;
   }
@@ -51,6 +68,39 @@ function isRateLimited(map: Map<string, number[]>, key: string, maxPerHour = 5):
   map.set(key, timestamps);
   return false;
 }
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0]!.trim();
+  }
+  return req.ip || 'unknown';
+}
+
+// Express middleware factory for public endpoints.
+function rateLimit(rule: RateRule, bucketName: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (isRateLimited(bucketName, getClientIp(req), rule)) {
+      res.status(429).json({
+        error: 'تعداد درخواست‌ها از این/IP بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
+      });
+      return;
+    }
+    next();
+  };
+}
+
+// Periodic cleanup so the in-memory maps do not grow unboundedly.
+setInterval(() => {
+  const cutoff = Date.now() - 3600000;
+  for (const map of rateMaps.values()) {
+    for (const [key, timestamps] of map) {
+      const fresh = timestamps.filter((ts) => ts > cutoff);
+      if (fresh.length === 0) map.delete(key);
+      else map.set(key, fresh);
+    }
+  }
+}, 10 * 60 * 1000).unref();
 
 function cleanText(val: unknown, maxLen = 500): string {
   if (typeof val !== 'string') return '';
@@ -382,13 +432,84 @@ function generateRandomTrackingCode(prefix: string): string {
 }
 
 const app = express();
+app.disable('x-powered-by');
+if (process.env.TRUST_PROXY === 'true') {
+  // Required behind Cloud Run / nginx / ALB so req.ip and rate limiting see
+  // the real client address instead of the proxy's.
+  app.set('trust proxy', 1);
+}
+app.use(compression());
 app.use(express.json({ limit: '6mb' }));
+
+// Basic security headers for API responses (helmet is optional; keep a
+// dependency-free fallback so the server runs even without it installed).
+try {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const helmetModule = await import('helmet');
+  const helmet = helmetModule.default || helmetModule;
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // SPA + AI Studio injects inline scripts
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+} catch {
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+}
+
+// Global abuse protection for all API endpoints (per IP).
+app.use('/api', rateLimit({ windowMs: 60000, max: 240 }, 'api-global'));
+
+// Stricter limits on write endpoints that trigger AI / DB side effects.
+const submitLimiter = rateLimit({ windowMs: 3600000, max: 10 }, 'submit');
+app.post('/api/rfqs', submitLimiter);
+app.post('/api/panel-requests', submitLimiter);
+app.post('/api/price-reports', submitLimiter);
+app.post('/api/track/:code/reply', rateLimit({ windowMs: 3600000, max: 20 }, 'track-reply'));
 
 // Serve uploaded media from /public/uploads
 if (!fs.existsSync(PUBLIC_UPLOADS_DIR)) {
   fs.mkdirSync(PUBLIC_UPLOADS_DIR, { recursive: true });
 }
-app.use('/uploads', express.static(PUBLIC_UPLOADS_DIR));
+app.use('/uploads', express.static(PUBLIC_UPLOADS_DIR, { maxAge: '7d' }));
+
+// --- Health checks (for uptime monitoring & deployment platforms) ---
+let dbHealthy = false;
+async function checkDatabase(): Promise<boolean> {
+  try {
+    await db.select({ id: products.id }).from(products).limit(1);
+    return true;
+  } catch (err) {
+    console.error('Health check: database unreachable:', (err as Error).message);
+    return false;
+  }
+}
+
+app.get('/healthz', (_req: Request, res: Response) => {
+  res.json({ ok: true, uptimeSec: Math.round(process.uptime()) });
+});
+
+app.get('/api/health', async (_req: Request, res: Response) => {
+  dbHealthy = await checkDatabase();
+  const payload = {
+    ok: dbHealthy,
+    database: dbHealthy ? 'up' : 'down',
+    aiConsultant: process.env.AI_CONSULTANT_ENABLED !== 'false' && Boolean(process.env.GEMINI_API_KEY),
+    version: process.env.APP_VERSION || 'dev',
+    time: new Date().toISOString(),
+  };
+  res.status(dbHealthy ? 200 : 503).json(payload);
+});
+
+// Re-check the database periodically so deploys can gate on readiness.
+setInterval(async () => {
+  dbHealthy = await checkDatabase();
+}, 60000).unref();
 
 // ==================== PUBLIC ROUTES ====================
 
@@ -1116,7 +1237,10 @@ app.post('/api/consultations/request', async (req: Request, res: Response) => {
     return;
   }
 
-  if (isRateLimited(consultIpRateMap, clientIp, 5) || isRateLimited(consultPhoneRateMap, phone, 5)) {
+  if (
+    isRateLimited('consult-ip', clientIp, { windowMs: 3600000, max: 5 }) ||
+    isRateLimited('consult-phone', phone, { windowMs: 3600000, max: 5 })
+  ) {
     res.status(429).json({
       error: 'تعداد درخواست‌های مشاوره در یک ساعت گذشته به سقف مجاز (۵ درخواست) رسیده است. لطفاً ساعتی دیگر تلاش کنید یا مستقیماً تماس بگیرید.',
     });
@@ -2596,15 +2720,40 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { maxAge: '1h', index: false }));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
+      res.sendFile(path.resolve(distPath, 'index.html'), (err) => {
+        if (err && !res.headersSent) {
+          res
+            .status(500)
+            .type('text/plain')
+            .send('خطای داخلی سرور. لطفاً پس از بازخوانی صفحه دوباره تلاش کنید.');
+        }
+      });
     });
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  const server = app.listen(port, '0.0.0.0', async () => {
     console.log(`ICS Server listening on http://0.0.0.0:${port}`);
+    // Warm up the database connection pool + seed so the first real request
+    // doesn't pay the cold-start latency. Failure is logged, not fatal.
+    try {
+      await ensureSeeded();
+      dbHealthy = true;
+      console.log('Database reachable and seeded.');
+    } catch (err) {
+      console.error('Startup warm-up failed (server still listening):', (err as Error).message);
+    }
   });
+
+  // Graceful shutdown: stop accepting new connections, then exit.
+  const shutdown = (signal: string) => {
+    console.log(`${signal} received, shutting down gracefully...`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer();

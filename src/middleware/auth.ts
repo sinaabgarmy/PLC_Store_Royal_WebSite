@@ -18,11 +18,24 @@ export interface AuthRequest extends Request {
   };
 }
 
-const OWNER_EMAIL = 'hades01blade02@gmail.com';
+const OWNER_EMAIL = (process.env.ICS_OWNER_EMAIL || 'hades01blade02@gmail.com').toLowerCase();
 
 async function getOrCreateAdminUser(decoded: DecodedIdToken) {
   const email = (decoded.email || '').toLowerCase();
   const displayName = decoded.name || email.split('@')[0] || 'مدیر فنی';
+
+  // Only allow Google Workspace / known admin domains plus the owner override,
+  // so random Google accounts cannot self-provision into the users table.
+  const allowedDomains = (process.env.ICS_ADMIN_EMAIL_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowedDomains.length > 0 && email !== OWNER_EMAIL) {
+    const domain = email.split('@')[1] || '';
+    if (!allowedDomains.includes(domain)) {
+      return null;
+    }
+  }
 
   const existingUsers = await db.select().from(users);
   const existing = existingUsers.find((u) => u.uid === decoded.uid);
@@ -59,6 +72,19 @@ async function getOrCreateAdminUser(decoded: DecodedIdToken) {
     .returning();
 
   const row = inserted[0];
+  if (!row) {
+    // Conflict path where RETURNING came back empty (rare driver edge case):
+    // re-read the row instead of crashing with an undefined access.
+    const fallback = await getAdminUserByUid(decoded.uid);
+    if (!fallback) return null;
+    return {
+      id: fallback.id,
+      uid: fallback.uid,
+      email: fallback.email,
+      displayName: fallback.displayName,
+      role: fallback.role as AdminRole,
+    };
+  }
   return {
     id: row.id,
     uid: row.uid,
@@ -83,7 +109,12 @@ export const requireAuth = async (
   try {
     const decodedToken = await adminAuth.verifyIdToken(token);
     req.user = decodedToken;
-    req.adminUser = await getOrCreateAdminUser(decodedToken);
+    const adminUser = await getOrCreateAdminUser(decodedToken);
+    if (!adminUser) {
+      res.status(403).json({ error: 'این حساب کاربری مجاز به ورود به پنل مدیریت نیست.' });
+      return;
+    }
+    req.adminUser = adminUser;
     next();
   } catch (error) {
     console.error('Firebase token verification error:', error);

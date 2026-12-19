@@ -1,0 +1,46 @@
+# Local development stack: PostgreSQL + the app.
+# Usage:
+#   cp .env.example .env       # then fill in real values
+#   docker compose up -d db    # start Postgres only, run app with `npm run dev`
+#   docker compose up --build  # full containerized stack
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SQL_ADMIN_USER:-ics_admin}
+      POSTGRES_PASSWORD: ${SQL_ADMIN_PASSWORD:-CHANGE_ME_ADMIN_USER}
+      POSTGRES_DB: ${SQL_DB_NAME:-ics}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ics_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQL_ADMIN_USER:-ics_admin} -d ${SQL_DB_NAME:-ics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      TRUST_PROXY: "true"
+      SQL_HOST: db
+      SQL_USER: ${SQL_USER:-ics_app}
+      SQL_PASSWORD: ${SQL_PASSWORD:-CHANGE_ME_APP_USER}
+      SQL_DB_NAME: ${SQL_DB_NAME:-ics}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads_data:/app/public/uploads
+
+volumes:
+  ics_pgdata:
+  uploads_data:
